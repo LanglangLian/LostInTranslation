@@ -1,74 +1,87 @@
 package translation;
 
 import javax.swing.*;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
 import java.awt.event.*;
 
-
-// TODO Task D: Update the GUI for the program to align with UI shown in the README example.
-//            Currently, the program only uses the CanadaTranslator and the user has
-//            to manually enter the language code they want to use for the translation.
-//            See the examples package for some code snippets that may be useful when updating
-//            the GUI.
 public class GUI {
+    public static LanguageCodeConverter languageCodeConverter = new LanguageCodeConverter();
+    public static CountryCodeConverter countryCodeConverter = new CountryCodeConverter();
+    public static String selectedLanguage;
+    public static String selectedCountry;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
+            //translator
+            Translator translator = new JSONTranslator();
+
+            // -------------------- Country List --------------------
             JPanel countryPanel = new JPanel();
-            JTextField countryField = new JTextField(10);
-            countryField.setText("can");
-            countryField.setEditable(false); // we only support the "can" country code for now
-            countryPanel.add(new JLabel("Country:"));
-            countryPanel.add(countryField);
+            String[] countries = new String[translator.getCountryCodes().size()];
+            int i = 0;
+            for (String countryCode : translator.getCountryCodes()) {
+                countries[i++] = countryCodeConverter.fromCountryCode(countryCode.toLowerCase());
+            }
+            JList<String> list = new JList<>(countries);
+            list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); //SINGLE_INTERVAL_SELECTION：允许选中连续的一段
+                                                                        //MULTIPLE_INTERVAL_SELECTION：可以任意选多个(默认)
+            JScrollPane scrollPane = new JScrollPane(list); //给列表加上一个 滚动条容器
+            countryPanel.add(scrollPane);
 
-            JPanel languagePanel = new JPanel();
-            JTextField languageField = new JTextField(10);
-            languagePanel.add(new JLabel("Language:"));
-            languagePanel.add(languageField);
-
-            JPanel buttonPanel = new JPanel();
-            JButton submit = new JButton("Submit");
-            buttonPanel.add(submit);
-
-            JLabel resultLabelText = new JLabel("Translation:");
-            buttonPanel.add(resultLabelText);
-            JLabel resultLabel = new JLabel("\t\t\t\t\t\t\t");
-            buttonPanel.add(resultLabel);
-
-
-            // adding listener for when the user clicks the submit button
-            submit.addActionListener(new ActionListener() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    String language = languageField.getText();
-                    String country = countryField.getText();
-
-                    // for now, just using our simple translator, but
-                    // we'll need to use the real JSON version later.
-                    Translator translator = new CanadaTranslator();
-
-                    String result = translator.translate(country, language);
-                    if (result == null) {
-                        result = "no translation found!";
+            list.addListSelectionListener(new ListSelectionListener() {
+                public void valueChanged(ListSelectionEvent e) { //当用户改变选择（点了某个国家）时，这个方法会被调用
+                    if (!e.getValueIsAdjusting()) {
+                        selectedCountry = list.getSelectedValue();
                     }
-                    resultLabel.setText(result);
-
                 }
+            });
 
+            // -------------------- Final Translation --------------------
+            JPanel translationnPanel = new JPanel();
+            JLabel resultLabelText = new JLabel("Translation:");
+            JLabel resultLabel = new JLabel(" ");
+            translationnPanel.add(resultLabelText);
+            translationnPanel.add(resultLabel);
+
+            // -------------------- Language Dropdown --------------------
+            JPanel languagePanel = new JPanel();
+            languagePanel.add(new JLabel("Language:"));
+            JComboBox<String> languageComboBox = new JComboBox<>();
+            for (String languageCode : translator.getLanguageCodes()) {
+                String language = languageCodeConverter.fromLanguageCode(languageCode);
+                languageComboBox.addItem(language);
+            }
+            languagePanel.add(languageComboBox);
+            languageComboBox.addItemListener(new ItemListener() {
+                public void itemStateChanged(ItemEvent e) {
+                    if (e.getStateChange() == ItemEvent.SELECTED) { //ItemEvent 有两种状态: SELECTED & DESELECTED
+                        selectedLanguage = (String) languageComboBox.getSelectedItem();
+                        String countryCode = countryCodeConverter.fromCountry(selectedCountry);
+                        String languageCode = languageCodeConverter.fromLanguage(selectedLanguage);
+                        String result = translator.translate(countryCode, languageCode);
+                        if (result == null) {
+                            resultLabel.setText("no translation found!");
+                        } else {
+                            resultLabel.setText(result);
+                        }
+                    }
+                }
             });
 
             JPanel mainPanel = new JPanel();
             mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
-            mainPanel.add(countryPanel);
             mainPanel.add(languagePanel);
-            mainPanel.add(buttonPanel);
+            mainPanel.add(translationnPanel);
+            mainPanel.add(countryPanel);
 
-            JFrame frame = new JFrame("Country Name Translator");
+            JFrame frame = new JFrame("Country Name Translator change");
             frame.setContentPane(mainPanel);
+            frame.setMaximumSize(new java.awt.Dimension(400, 150));
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setLocationRelativeTo(null);
             frame.pack();
             frame.setVisible(true);
-
-
         });
     }
 }
